@@ -275,7 +275,7 @@ main{padding-top:25vw; padding-left:15px; padding-right:15px;}
 <p>每輪三張選一張，抽滿後產生任務清單</p>
 </div>
 <div class="diff-grid" id="diff-grid"></div>
-<p class="home-note">任務卡共 60 張（銀色 26・金色 22・彩色 12）・每局可刷新一次・基礎九張至少出現一張金色・彈藥庫系列選中一張後，其餘不再出現</p>
+<p class="home-note">任務卡共 60 張（銀色 26・金色 22・彩色 12）・機率為每張卡獨立判定・每局可刷新一次・基礎九張至少出現一張金色・飛升至少出現一張彩色・彈藥庫系列選中一張後，其餘不再出現</p>
 </section>
 
 <!-- 抽卡 -->
@@ -424,15 +424,20 @@ if (AMMO_SERIES[c.id]) ammoPicked = true;
 });
 /* 基礎保底：本局已呈現（含刷新刷掉）的卡若前兩輪都沒出現金色，
 第三輪三張中強制至少一張金色（位置隨機，其餘照原機率）；
-已出現過金色則不強制。突變／飛升不套用。 */
+已出現過金色則不強制。突變／飛升不套用。
+飛升保底：本局已呈現（含刷新刷掉）的卡若前七輪都沒出現彩色，
+第八輪三張中強制至少一張彩色（位置隨機，其餘照原機率）；
+已出現過彩色則不強制。基礎／突變不套用。 */
 var forceGold = state.diff.key === "basic" && state.round >= 3 && !state.goldSeen;
-var forcedIndex = forceGold ? Math.floor(Math.random() * 3) : -1;
+var forcePrism = state.diff.key === "ascend" && state.round >= 8 && !state.prismSeen;
+var forcedRarity = forceGold ? "金色" : forcePrism ? "彩色" : null;
+var forcedIndex = forcedRarity ? Math.floor(Math.random() * 3) : -1;
 var trio = null;
 for (var attempt = 0; attempt < 200; attempt++){
 trio = [];
 var used = {};
 for (var i = 0; i < 3; i++){
-var rarity = (i === forcedIndex) ? "金色" : rollRarity(state.diff.rates);
+var rarity = (i === forcedIndex) ? forcedRarity : rollRarity(state.diff.rates);
 var pool = CARDS.filter(function(c){
 /* P12「幸運大獎」僅飛升方案可抽到 */
 if (c.id === "P12" && state.diff.key !== "ascend") return false;
@@ -447,11 +452,13 @@ if (excludeIds){
 var overlap = trio.filter(function(c){ return excludeIds[c.id];}).length;
 if (overlap > 1) continue; /* 刷新：新三張至少換掉 2 張 */
 }
-/* 記錄本輪呈現過的金色（含之後被刷新刷掉的也算已呈現） */
+/* 記錄本輪呈現過的金色／彩色（含之後被刷新刷掉的也算已呈現） */
 if (trio.some(function(c){ return c.rarity === "金色"; })) state.goldSeen = true;
+if (trio.some(function(c){ return c.rarity === "彩色"; })) state.prismSeen = true;
 return trio;
 }
 if (trio && trio.some(function(c){ return c.rarity === "金色"; })) state.goldSeen = true;
+if (trio && trio.some(function(c){ return c.rarity === "彩色"; })) state.prismSeen = true;
 return trio;
 }
 
@@ -478,7 +485,7 @@ grid.appendChild(btn);
 }
 
 function startGame(diff){
-state = { diff:diff, round:1, picked:[], current:[], refreshLeft:1, busy:false, done:{}, finishedAt:null, goldSeen:false};
+state = { diff:diff, round:1, picked:[], current:[], refreshLeft:1, busy:false, done:{}, finishedAt:null, goldSeen:false, prismSeen:false};
 $("hud-diff").textContent = diff.name + "難度";
 $("hud-total").textContent = diff.draws;
 state.current = drawThree(null);
